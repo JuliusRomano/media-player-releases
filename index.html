@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Media Player</title>
+<style>
+  :root {
+    --bg: #121212; --s1: #1c1c1e; --s2: #2a2a2d; --line: #3a3a3e;
+    --text: #f2f2f2; --muted: #9a9aa0; --red: #e0383e; --onred: #fff;
+    --card: 0.714; /* card width / height */
+    --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
+  body { padding-bottom: calc(84px + var(--safe-b)); min-height: 100vh; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  .hidden { display: none !important; }
+  header { display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 6px; }
+  header h1 { font-size: 24px; margin: 0; flex: 1; font-weight: 700; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; }
+  .icon-btn:active { background: var(--s2); }
+  .icon-btn svg { width: 24px; height: 24px; fill: currentColor; }
+
+  /* start */
+  #start { padding: 32px 24px; text-align: center; }
+  #start .suit { width: 110px; height: 110px; margin: 24px auto 20px; }
+  #start h2 { font-size: 28px; margin: 0 0 8px; }
+  #start p { color: var(--muted); margin: 0 auto 24px; max-width: 420px; }
+  .big { display: block; width: 100%; max-width: 420px; margin: 0 auto 12px; padding: 15px 18px;
+    border-radius: 14px; background: var(--red); color: var(--onred); font-weight: 600; font-size: 17px; }
+  .big.alt { background: var(--s1); color: var(--text); }
+  .note { color: var(--muted); font-size: 13.5px; max-width: 420px; margin: 18px auto 0; text-align: left; }
+  .note ol { padding-left: 20px; margin: 6px 0; }
+
+  /* library */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 18px 14px; padding: 8px 16px 24px; }
+  .tile { text-align: left; }
+  .tile .t { font-weight: 600; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .a { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cover { position: relative; width: 100%; aspect-ratio: 5 / 7; border-radius: 9px; overflow: hidden;
+    background: var(--s1); border: 1px solid var(--line); }
+  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cover .ph { position: absolute; inset: 0; display: grid; place-items: center; }
+  .cover .ph svg { width: 38%; height: 38%; }
+
+  /* release */
+  #release .head { display: flex; gap: 16px; padding: 8px 16px 12px; align-items: flex-end; }
+  #release .head .cover { width: 38%; max-width: 200px; flex: none; }
+  #release .head h2 { margin: 0 0 4px; font-size: 24px; line-height: 1.15; }
+  #release .head .by { color: var(--muted); }
+  #release .head .kind { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .actions { display: flex; gap: 10px; padding: 4px 16px 10px; flex-wrap: wrap; }
+  .pill { padding: 10px 18px; border-radius: 22px; background: var(--s1); font-weight: 600; }
+  .pill.red { background: var(--red); color: var(--onred); }
+  .pill.on { background: var(--text); color: var(--bg); }
+  .label { color: var(--muted); font-size: 13px; padding: 14px 16px 4px; text-transform: none; }
+  .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 16px; text-align: left; }
+  .row:active { background: var(--s1); }
+  .row .n { width: 26px; color: var(--muted); font-size: 14px; flex: none; text-align: right; }
+  .row .main { flex: 1; min-width: 0; }
+  .row .main div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .sub { color: var(--muted); font-size: 13px; }
+  .row.playing .main div:first-child { color: var(--red); font-weight: 600; }
+  .row.bad { opacity: .45; }
+  .e { display: inline-block; font-size: 10px; font-weight: 800; border: 1px solid var(--muted); color: var(--muted);
+    border-radius: 3px; padding: 0 3px; margin-left: 6px; vertical-align: 2px; }
+  .desc { color: var(--muted); padding: 4px 16px 0; white-space: pre-wrap; font-size: 14.5px; }
+
+  /* player bar */
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--s1); border-top: 1px solid var(--line);
+    padding: 8px 8px calc(8px + var(--safe-b)); display: flex; align-items: center; gap: 10px; z-index: 5; }
+  #bar .mini { width: 44px; flex: none; }
+  #bar .mini .cover { border-radius: 5px; }
+  #bar .info { flex: 1; min-width: 0; }
+  #bar .info div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #bar .info .sub { color: var(--muted); font-size: 13px; }
+  #bar .prog { position: absolute; left: 0; top: -1px; height: 2px; background: var(--red); width: 0; }
+
+  /* now playing */
+  #np { position: fixed; inset: 0; background: var(--bg); z-index: 10; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top, 0px) 0 calc(14px + var(--safe-b)); }
+  #np .top { display: flex; align-items: center; padding: 6px 8px; }
+  #np .top .from { flex: 1; text-align: center; color: var(--muted); font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px 20px; position: relative; }
+  #stage .cover { height: 100%; width: auto; max-width: 100%; aspect-ratio: 5 / 7; }
+  #stage video { width: 100%; max-height: 100%; background: #000; border-radius: 6px; }
+  #lyrics { position: absolute; inset: 8px 20px; overflow-y: auto; padding: 30% 18px; text-align: center;
+    background: rgba(0,0,0,.62); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-radius: 9px;
+    font-size: 21px; font-weight: 700; line-height: 1.5; scroll-behavior: smooth; }
+  #lyrics p { margin: 0 0 14px; color: rgba(255,255,255,.38); transition: color .2s; }
+  #lyrics p.now { color: #fff; }
+  #lyrics.plain { font-size: 17px; font-weight: 500; text-align: left; padding: 20px 20px; }
+  #lyrics.plain p { color: #eee; margin: 0; white-space: pre-wrap; }
+  #np .meta { padding: 8px 24px 0; }
+  #np .meta .t { font-size: 21px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #np .meta .a { color: var(--muted); }
+  .seek { padding: 10px 24px 0; }
+  .seek input { width: 100%; accent-color: var(--red); }
+  .seek .times { display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; }
+  .ctrls { display: flex; align-items: center; justify-content: space-evenly; padding: 6px 12px 0; }
+  .ctrls .play { width: 72px; height: 72px; border-radius: 36px; background: var(--red); color: var(--onred); }
+  .ctrls .play svg { width: 34px; height: 34px; }
+  .ctrls .on { color: var(--red); }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + var(--safe-b)); background: var(--text);
+    color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: 90%; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+
+<header id="top">
+  <button class="icon-btn hidden" id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15.4 4.6 8 12l7.4 7.4-1.4 1.4L5.2 12 14 3.2z"/></svg></button>
+  <h1 id="heading">Media Player</h1>
+  <button class="icon-btn hidden" id="openMore" aria-label="Open another card or folder"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
+</header>
+
+<main>
+  <section id="start">
+    <div class="suit" id="startSuit"></div>
+    <h2>Play a media card</h2>
+    <p>Open a card, a release folder or any media files. Everything stays on your device: nothing is uploaded.</p>
+    <button class="big" id="openFolder">Open a card or folder</button>
+    <button class="big alt" id="openFiles">Pick files</button>
+    <div class="note">
+      <b>On an iPhone or iPad:</b>
+      <ol>
+        <li>Plug in the card (older iPhones need a Lightning to USB adapter).</li>
+        <li>Tap <b>Open a card or folder</b>, then <b>Browse</b>.</li>
+        <li>Under <b>Locations</b>, tap the card, then <b>Open</b>.</li>
+      </ol>
+      Needs iOS 18.4 or newer for folders. On older versions, use Pick files.
+    </div>
+    <input type="file" id="folderInput" webkitdirectory multiple>
+    <input type="file" id="filesInput" multiple>
+  </section>
+
+  <section id="library" class="hidden"><div class="grid" id="grid"></div></section>
+
+  <section id="release" class="hidden"></section>
+</main>
+
+<div id="bar" class="hidden" role="button" aria-label="Open Now Playing">
+  <div class="prog" id="barProg"></div>
+  <div class="mini" id="barCover"></div>
+  <div class="info"><div id="barTitle"></div><div class="sub" id="barSub"></div></div>
+  <button class="icon-btn" id="barPlay" aria-label="Play"></button>
+  <button class="icon-btn" id="barNext" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M6 6l8.5 6L6 18zM16 6h2v12h-2z"/></svg></button>
+</div>
+
+<div id="np" class="hidden" role="dialog" aria-label="Now Playing">
+  <div class="top">
+    <button class="icon-btn" id="npClose" aria-label="Close Now Playing"><svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
+    <div class="from" id="npFrom"></div>
+    <button class="icon-btn" id="npLyrics" aria-label="Lyrics"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 4h16v2H4zm0 4h10v2H4zm0 4h10v2H4z"/></svg></button>
+  </div>
+  <div id="stage"><div id="lyrics" class="hidden"></div></div>
+  <div class="meta"><div class="t" id="npTitle"></div><div class="a" id="npArtist"></div></div>
+  <div class="seek">
+    <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
+    <div class="times"><span id="tNow">0:00</span><span id="tEnd">0:00</span></div>
+  </div>
+  <div class="ctrls">
+    <button class="icon-btn" id="shuf" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M14.8 4H20v5.2l-2-2-3.6 3.6-1.4-1.4L16.6 6zM4 5.4 5.4 4 20 18.6 18.6 20 14 15.4l-1 1 3.6 3.6H20v-5.2l-2 2-3.1-3.1zM4 18.6l5.6-5.6 1.4 1.4L5.4 20z"/></svg></button>
+    <button class="icon-btn" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6L18 18V6z"/></svg></button>
+    <button class="icon-btn play" id="play" aria-label="Play"></button>
+    <button class="icon-btn" id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M6 6l8.5 6L6 18zM16 6h2v12h-2z"/></svg></button>
+    <button class="icon-btn on" id="rep" aria-label="Repeat: all"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button>
+  </div>
+</div>
+
+<audio id="audio" preload="auto" playsinline></audio>
+
+<script>
+"use strict";
+// ---------- small helpers ----------
+const $ = (id) => document.getElementById(id);
+const AUDIO = new Set(["mp3","m4a","aac","flac","wav","aif","aiff","ogg","oga","opus","alac","m4b","caf","wma","ape","wv","mka"]);
+const VIDEO = new Set(["mp4","m4v","mov","mkv","webm","avi","3gp","ts","wmv","flv"]);
+const IMAGE = new Set(["jpg","jpeg","png","webp","gif"]);
+const BOOK = new Set(["epub","pdf"]);
+const ext = (p) => { const n = p.split("/").pop(); const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : ""; };
+const base = (p) => p.split("/").pop();
+const stem = (p) => { const n = base(p); const i = n.lastIndexOf("."); return i > 0 ? n.slice(0, i) : n; };
+const dir = (p) => { const i = p.lastIndexOf("/"); return i < 0 ? "" : p.slice(0, i); };
+const natural = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
+const fmt = (s) => { if (!isFinite(s) || s < 0) s = 0; s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+const titleFromFile = (p) => stem(p).replace(/^\d{1,3}(\s*[-._)]\s*|\s+)/, "").trim() || stem(p);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("mp." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("mp." + k, JSON.stringify(v)); } catch {} },
+};
+
+const SUITS = {
+  heart: "M50 88C20 64 6 48 6 30 6 16 17 6 30 6c9 0 16 5 20 12 4-7 11-12 20-12 13 0 24 10 24 24 0 18-14 34-44 58z",
+  spade: "M50 4C26 30 8 44 8 60c0 12 9 21 21 21 8 0 14-4 18-9-1 9-5 16-11 22h28c-6-6-10-13-11-22 4 5 10 9 18 9 12 0 21-9 21-21C92 44 74 30 50 4z",
+  diamond: "M50 4 88 50 50 96 12 50z",
+  club: "M50 6c-11 0-20 9-20 20 0 4 1 8 3 11-3-1-6-2-9-2-11 0-20 9-20 20s9 20 20 20c8 0 14-4 18-10-1 10-5 18-12 25h40c-7-7-11-15-12-25 4 6 10 10 18 10 11 0 20-9 20-20s-9-20-20-20c-3 0-6 1-9 2 2-3 3-7 3-11 0-11-9-20-20-20z",
+};
+const suitSvg = (s, color) => `<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="${color}" d="${SUITS[s]}"/></svg>`;
+const SUIT_NAMES = Object.keys(SUITS);
+const suitFor = (seed) => { let h = 0; for (const c of String(seed)) h = (h * 31 + c.charCodeAt(0)) | 0; return SUIT_NAMES[Math.abs(h) % 4]; };
+const suitColor = (s) => (s === "heart" || s === "diamond") ? "var(--red)" : "var(--text)";
+const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
+
+// ---------- reading what was opened ----------
+let files = new Map();     // relative path -> File
+let releases = [];        // [{id, root, title, artist, type, cover, items, experiences, info, description}]
+const urls = new Map();
+function urlOf(path) {
+  if (!path || !files.has(path)) return null;
+  if (!urls.has(path)) urls.set(path, URL.createObjectURL(files.get(path)));
+  return urls.get(path);
+}
+async function readText(path) { const f = files.get(path); return f ? await f.text() : null; }
+
+function addFiles(list) {
+  for (const f of list) {
+    const p = (f.webkitRelativePath || f.name).replace(/\\/g, "/");
+    if (base(p).startsWith(".")) continue;
+    files.set(p, f);
+  }
+}
+
+// The path inside a release, resolved against its root. Falls back to the
+// file name alone (for files picked one by one, which lose their folders).
+function resolve(root, rel) {
+  if (!rel) return null;
+  rel = String(rel).replace(/\\/g, "/").replace(/^\/+/, "");
+  if (rel.split("/").includes("..")) return null;
+  const full = root ? root + "/" + rel : rel;
+  if (files.has(full)) return full;
+  const want = base(rel).toLowerCase();
+  for (const p of files.keys()) if ((!root || p.startsWith(root + "/") || p === base(p)) && base(p).toLowerCase() === want) return p;
+  return null;
+}
+
+function kindOf(p) {
+  const e = ext(p);
+  return VIDEO.has(e) ? "video" : BOOK.has(e) ? "book" : AUDIO.has(e) ? "audio" : null;
+}
+
+function guessCover(paths) {
+  const pics = paths.filter((p) => IMAGE.has(ext(p)));
+  const pref = ["cover", "folder", "front", "album", "art"];
+  for (const w of pref) { const hit = pics.find((p) => stem(p).toLowerCase() === w); if (hit) return hit; }
+  for (const w of pref) { const hit = pics.find((p) => stem(p).toLowerCase().includes(w)); if (hit) return hit; }
+  return pics.sort(natural)[0] || null;
+}
+
+function lyricsFor(path) {
+  const s = dir(path) + (dir(path) ? "/" : "") + stem(path);
+  const candidates = [s + ".lrc", s + ".txt"];
+  const d = dir(path), parent = dir(d);
+  for (const sub of ["text", "lyrics", "Lyrics"]) {
+    const t = (d ? d + "/" : "") + sub + "/" + stem(path);
+    candidates.push(t + ".lrc", t + ".txt");
+    if (parent || d) { const u = (parent ? parent + "/" : "") + sub + "/" + stem(path); candidates.push(u + ".lrc", u + ".txt"); }
+  }
+  return candidates.find((c) => files.has(c)) || null;
+}
+
+async function build() {
+  releases = [];
+  const paths = [...files.keys()].sort(natural);
+  // 1. Releases with an info file.
+  const used = new Set();
+  const infos = paths.filter((p) => base(p).toLowerCase() === "info.json");
+  for (const ip of infos) {
+    let j;
+    try { j = JSON.parse(await readText(ip)); } catch { continue; }
+    if (!j || typeof j !== "object" || !Array.isArray(j.items)) continue;
+    const root = dir(ip);
+    const r = { id: j.id || ip, root, info: j, title: j.title || base(root) || "Untitled", type: j.type || "album",
+      artist: (j.artists || []).map((a) => a && a.name).filter(Boolean).join(", "),
+      description: j.description || "", credits: j.credits || "", items: [], experiences: [] };
+    const cov = typeof j.cover === "string" ? j.cover : j.cover && j.cover.file;
+    const card = typeof j.card_art === "string" ? j.card_art : j.card_art && j.card_art.file;
+    r.cover = resolve(root, cov) || guessCover(paths.filter((p) => p.startsWith(root ? root + "/" : "")));
+    r.cardArt = resolve(root, card);
+    r.coverAlt = (j.card_art && j.card_art.alt) || (j.cover && j.cover.alt) || "";
+    const byId = new Map();
+    j.items.forEach((it, i) => {
+      if (!it || typeof it !== "object") return;
+      const path = resolve(root, it.file);
+      const item = { id: it.id || "i" + i, path, title: it.title || (it.file ? titleFromFile(it.file) : "Untitled"),
+        kind: it.kind || (path ? kindOf(path) : "audio"), artist: it.artist || null, explicit: !!it.explicit,
+        clean: resolve(root, it.clean), lyrics: resolve(root, it.lyrics) || (path ? lyricsFor(path) : null),
+        start: typeof it.start === "number" ? it.start : null, end: typeof it.end === "number" ? it.end : null,
+        captions: (it.captions || []).map((c) => ({ path: resolve(root, c && c.file), lang: (c && c.lang) || "" })).filter((c) => c.path) };
+      if (path) used.add(path);
+      if (item.clean) used.add(item.clean);
+      r.items.push(item); byId.set(item.id, item);
+    });
+    for (const e of (Array.isArray(j.experiences) ? j.experiences : [])) {
+      const steps = (e.steps || []).map((s) => s && byId.get(s.item) ? { item: byId.get(s.item), show: s.show || null } : null).filter(Boolean);
+      if (steps.length) r.experiences.push({ title: e.title || "Experience", steps });
+    }
+    if (!r.experiences.length) r.experiences.push({ title: "Play all", steps: r.items.filter((i) => i.kind !== "book").map((i) => ({ item: i })) });
+    for (const p of paths) if (root === "" || p.startsWith(root + "/")) used.add(p);
+    releases.push(r);
+  }
+  // 2. Everything else: one release per folder of media.
+  const groups = new Map();
+  for (const p of paths) {
+    if (used.has(p)) continue;
+    const k = kindOf(p);
+    if (!k) continue;
+    let d = dir(p);
+    // Disc folders join their album.
+    if (/^(cd|disc|disk)\s*\d+/i.test(base(d))) d = dir(d);
+    if (!groups.has(d)) groups.set(d, []);
+    groups.get(d).push(p);
+  }
+  for (const [d, list] of groups) {
+    list.sort(natural);
+    const near = paths.filter((p) => dir(p) === d || dir(dir(p)) === d);
+    const items = list.map((p, i) => ({ id: "f" + i, path: p, title: titleFromFile(p), kind: kindOf(p), lyrics: lyricsFor(p), captions: subsFor(p) }));
+    const parts = d.split("/").filter(Boolean);
+    releases.push({ id: "folder:" + d, root: d, title: parts.pop() || "Picked files", artist: parts.pop() || "",
+      type: items.every((i) => i.kind === "video") ? "show" : items.every((i) => i.kind === "book") ? "book" : "album",
+      cover: guessCover(near), items, info: null, description: "", credits: "",
+      experiences: [{ title: "Play all", steps: items.filter((i) => i.kind !== "book").map((i) => ({ item: i })) }] });
+  }
+  releases.sort((a, b) => natural(a.title, b.title));
+}
+
+function subsFor(p) {
+  const s = (dir(p) ? dir(p) + "/" : "") + stem(p);
+  const out = [];
+  for (const q of files.keys()) {
+    if ((q.startsWith(s + ".") || q.startsWith(s + " ")) && (ext(q) === "vtt" || ext(q) === "srt")) out.push({ path: q, lang: "" });
+  }
+  return out;
+}
+
+// ---------- screens ----------
+let screen = "start";
+let current = null;   // the open release
+
+function show(which) {
+  screen = which;
+  for (const s of ["start", "library", "release"]) $(s).classList.toggle("hidden", s !== which);
+  $("back").classList.toggle("hidden", which !== "release" || releases.length < 2);
+  $("openMore").classList.toggle("hidden", which === "start");
+  $("heading").textContent = which === "release" ? "" : "Media Player";
+  window.scrollTo(0, 0);
+}
+
+function coverHtml(r, opts = {}) {
+  const path = r.cardArt || r.cover;
+  const u = urlOf(path);
+  const s = suitFor(r.title);
+  return `<div class="cover">${u ? `<img src="${u}" alt="${esc(r.coverAlt || (r.title + " cover"))}" loading="lazy">`
+    : `<div class="ph">${suitSvg(s, suitColor(s))}</div>`}</div>`;
+}
+
+function renderLibrary() {
+  $("grid").innerHTML = releases.map((r, i) =>
+    `<button class="tile" data-i="${i}">${coverHtml(r)}<div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist || typeLabel(r.type))}</div></button>`).join("");
+  for (const b of $("grid").querySelectorAll(".tile")) b.onclick = () => openRelease(releases[+b.dataset.i]);
+}
+const TYPE_LABELS = { album: "Album", ep: "EP", single: "Single", film: "Film", show: "Show", book: "Book", audiobook: "Audiobook", podcast: "Podcast", collection: "Collection", personal: "Personal", mixslate: "Mix", blank: "Card" };
+const typeLabel = (t) => TYPE_LABELS[t] || "Release";
+
+let cleanOn = store.get("clean", false);
+
+function openRelease(r) {
+  current = r;
+  const books = r.items.filter((i) => i.kind === "book");
+  const resume = store.get("spot." + r.id, null);
+  const html = [];
+  html.push(`<div class="head">${coverHtml(r)}<div><h2>${esc(r.title)}</h2><div class="by">${esc(r.artist)}</div>
+    <div class="kind">${typeLabel(r.type)} · ${r.items.length} ${r.items.length === 1 ? "file" : "files"}</div></div></div>`);
+  html.push(`<div class="actions">`);
+  if (r.experiences[0].steps.length) html.push(`<button class="pill red" data-play="0">${resume ? "Play from the start" : "Play"}</button>`);
+  if (resume && r.experiences[resume.x]) html.push(`<button class="pill" id="resume">Continue: ${esc(resume.title || "")}</button>`);
+  if (r.items.some((i) => i.clean)) html.push(`<button class="pill ${cleanOn ? "on" : ""}" id="cleanBtn">Clean versions ${cleanOn ? "on" : "off"}</button>`);
+  html.push(`</div>`);
+  if (r.description) html.push(`<div class="desc">${esc(r.description)}</div>`);
+  if (r.experiences.length > 1) {
+    html.push(`<div class="label">Ways to play</div>`);
+    r.experiences.forEach((e, x) => { if (x > 0) html.push(`<button class="row" data-play="${x}"><div class="main"><div>${esc(e.title)}</div><div class="sub">${e.steps.length} steps</div></div></button>`); });
+  }
+  const tracks = r.experiences[0].steps;
+  if (tracks.length) {
+    html.push(`<div class="label">${esc(r.experiences[0].title)}</div>`);
+    tracks.forEach((s, n) => {
+      const it = s.item;
+      const sub = [it.kind === "video" && s.show !== "audio" ? "Video" : null, it.start != null ? fmt(it.start) + " – " + fmt(it.end ?? 0) : null, it.artist].filter(Boolean).join(" · ");
+      html.push(`<button class="row ${it.bad ? "bad" : ""}" data-x="0" data-n="${n}"><span class="n">${n + 1}</span><div class="main"><div>${esc(it.title)}${it.explicit ? '<span class="e" aria-label="explicit">E</span>' : ""}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div></button>`);
+    });
+  }
+  if (books.length) {
+    html.push(`<div class="label">Books</div>`);
+    books.forEach((b) => html.push(`<button class="row" data-book="${esc(b.path)}"><div class="main"><div>${esc(b.title)}</div><div class="sub">${ext(b.path || "").toUpperCase()} · opens in a new tab</div></div></button>`));
+  }
+  if (r.credits) html.push(`<div class="label">Credits</div><div class="desc">${esc(r.credits)}</div>`);
+  html.push(`<div style="height:24px"></div>`);
+  $("release").innerHTML = html.join("");
+  for (const b of $("release").querySelectorAll("[data-play]")) b.onclick = () => playExperience(r, +b.dataset.play, 0);
+  for (const b of $("release").querySelectorAll("[data-n]")) b.onclick = () => playExperience(r, +b.dataset.x, +b.dataset.n);
+  for (const b of $("release").querySelectorAll("[data-book]")) b.onclick = () => { const u = urlOf(b.dataset.book); if (u) window.open(u, "_blank"); else toast("That book isn't in what you opened."); };
+  const rb = $("resume"); if (rb) rb.onclick = () => playExperience(r, resume.x, resume.n, resume.t);
+  const cb = $("cleanBtn"); if (cb) cb.onclick = () => { cleanOn = !cleanOn; store.set("clean", cleanOn); openRelease(r); };
+  markPlaying();
+  show("release");
+  history.pushState({ s: "release" }, "");
+}
+
+// ---------- playback ----------
+const audio = $("audio");
+let video = null;          // the <video> on stage while a picture plays
+let q = null;              // {r, x, steps, order, pos}
+let repeat = store.get("repeat", "all"); // all | one | off
+let shuffle = false;
+let showLyrics = store.get("lyrics", false);
+
+const media = () => (video && !video.classList.contains("hidden") ? video : audio);
+
+function stepAt(pos) { return q ? q.steps[q.order[pos]] : null; }
+
+function fileFor(item) { return cleanOn && item.clean ? item.clean : item.path; }
+
+function playExperience(r, x, n, t) {
+  const e = r.experiences[x];
+  if (!e || !e.steps.length) return;
+  const steps = e.steps.filter((s) => s.item.path && s.item.kind !== "book");
+  if (!steps.length) { toast("Nothing playable here."); return; }
+  const startStep = e.steps[n];
+  let order = steps.map((_, i) => i);
+  let pos = Math.max(0, steps.indexOf(startStep));
+  if (shuffle) { order = shuffled(order, pos); pos = 0; }
+  q = { r, x, title: e.title, steps, order, pos };
+  load(t || 0, true);
+  openNp();
+}
+
+function shuffled(order, first) {
+  const rest = order.filter((i) => i !== first);
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  return [first, ...rest];
+}
+
+function wantsPicture(step) { return step.item.kind === "video" && step.show !== "audio"; }
+
+let loadedPath = null;
+
+function load(at, autoplay) {
+  const s = stepAt(q.pos);
+  if (!s) return;
+  const it = s.item;
+  const path = fileFor(it);
+  const pic = wantsPicture(s);
+  const start = (it.start || 0) + (at || 0);
+  const el = pic ? ensureVideo() : audio;
+  const other = pic ? audio : video;
+  if (other) { other.pause(); if (other === video) video.classList.add("hidden"); }
+  if (pic) video.classList.remove("hidden");
+  // Same file, next clip right after this one: keep playing, no reload (no gap).
+  const same = loadedPath === path && el.src && Math.abs(el.currentTime - start) < 1.5;
+  if (!same) {
+    loadedPath = path;
+    el.src = urlOf(path);
+    setCaptions(el, it);
+    const seekTo = () => { if (start > 0) { try { el.currentTime = start; } catch {} } };
+    el.addEventListener("loadedmetadata", seekTo, { once: true });
+  }
+  if (autoplay) el.play().catch(() => {});
+  renderNow();
+  loadLyrics(it);
+  updateSession();
+  markPlaying();
+}
+
+function ensureVideo() {
+  if (!video) {
+    video = document.createElement("video");
+    video.setAttribute("playsinline", "");
+    video.controls = false;
+    video.preload = "auto";
+    hookEvents(video);
+    video.addEventListener("click", () => togglePlay());
+  }
+  return video;
+}
+
+function setCaptions(el, it) {
+  if (el.tagName !== "VIDEO") return;
+  el.querySelectorAll("track").forEach((t) => t.remove());
+  for (const c of it.captions || []) {
+    const tr = document.createElement("track");
+    tr.kind = "subtitles"; tr.label = c.lang || "Subtitles"; if (c.lang) tr.srclang = c.lang;
+    if (ext(c.path) === "srt") {
+      files.get(c.path).text().then((txt) => {
+        const vtt = "WEBVTT\n\n" + txt.replace(/\r/g, "").replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, "$1.$2");
+        tr.src = URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
+      });
+    } else tr.src = urlOf(c.path);
+    el.appendChild(tr);
+  }
+}
+
+function next(auto) {
+  if (!q) return;
+  if (auto && repeat === "one") { load(0, true); return; }
+  if (q.pos + 1 < q.order.length) q.pos++;
+  else if (repeat === "all" || !auto) q.pos = 0;
+  else { media().pause(); renderNow(); return; }
+  load(0, true);
+}
+
+function prev() {
+  if (!q) return;
+  const s = stepAt(q.pos), el = media();
+  const into = el.currentTime - (s.item.start || 0);
+  if (into > 3) { el.currentTime = s.item.start || 0; return; }
+  q.pos = q.pos > 0 ? q.pos - 1 : q.order.length - 1;
+  load(0, true);
+}
+
+function togglePlay() { const el = media(); if (el.paused) el.play().catch(() => {}); else el.pause(); }
+
+let lastSave = 0;
+function hookEvents(el) {
+  el.addEventListener("ended", () => next(true));
+  el.addEventListener("play", renderPlayState);
+  el.addEventListener("pause", renderPlayState);
+  el.addEventListener("timeupdate", () => {
+    if (!q || media() !== el) return;
+    const s = stepAt(q.pos);
+    if (s && s.item.end != null && el.currentTime >= s.item.end - 0.05) { next(true); return; }
+    renderTime();
+    followLyrics();
+    const now = Date.now();
+    if (now - lastSave > 4000) {
+      lastSave = now;
+      store.set("spot." + q.r.id, { x: q.x, n: q.r.experiences[q.x].steps.indexOf(s), t: Math.max(0, el.currentTime - (s.item.start || 0)), title: s.item.title });
+    }
+  });
+  el.addEventListener("error", () => {
+    if (!q) return;
+    const s = stepAt(q.pos);
+    s.item.bad = true;
+    toast(`This device can't play "${s.item.title}" (${ext(fileFor(s.item)).toUpperCase()}). Skipping.`);
+    markPlaying();
+    if (q.steps.every((x) => x.item.bad)) return;
+    setTimeout(() => next(true), 400);
+  });
+}
+hookEvents(audio);
+
+// ---------- now playing ----------
+function openNp() { $("np").classList.remove("hidden"); history.pushState({ s: "np" }, ""); renderNow(); }
+function closeNp() { $("np").classList.add("hidden"); }
+
+function renderNow() {
+  const bar = $("bar");
+  if (!q) { bar.classList.add("hidden"); return; }
+  const s = stepAt(q.pos), it = s.item, r = q.r;
+  bar.classList.remove("hidden");
+  $("barCover").innerHTML = coverHtml(r);
+  $("barTitle").textContent = it.title;
+  $("barSub").textContent = it.artist || r.artist || r.title;
+  $("npTitle").innerHTML = esc(it.title) + (it.explicit && !(cleanOn && it.clean) ? '<span class="e">E</span>' : "");
+  $("npArtist").textContent = [it.artist || r.artist, r.title].filter(Boolean).join(" · ");
+  $("npFrom").textContent = q.title;
+  const stage = $("stage");
+  const lyr = $("lyrics");
+  [...stage.children].forEach((c) => { if (c !== lyr) c.remove(); });
+  if (wantsPicture(s)) stage.insertBefore(ensureVideo(), lyr);
+  else { const d = document.createElement("div"); d.innerHTML = coverHtml(r); stage.insertBefore(d.firstChild, lyr); }
+  $("shuf").classList.toggle("on", shuffle);
+  $("rep").classList.toggle("on", repeat !== "off");
+  $("rep").setAttribute("aria-label", "Repeat: " + repeat);
+  $("rep").style.opacity = repeat === "off" ? .55 : 1;
+  $("rep").innerHTML = repeat === "one"
+    ? '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2zm-4-2V9h-1l-2 1v1h1.5v4z"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg>';
+  renderPlayState(); renderTime();
+}
+
+function renderPlayState() {
+  const playing = !media().paused;
+  $("play").innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+  $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
+  $("barPlay").innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+  $("barPlay").setAttribute("aria-label", playing ? "Pause" : "Play");
+  if ("mediaSession" in navigator) navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+}
+
+let seeking = false;
+function span() {
+  const s = stepAt(q.pos), el = media();
+  const a = s.item.start || 0;
+  const b = s.item.end != null ? s.item.end : (isFinite(el.duration) ? el.duration : 0);
+  return [a, b];
+}
+function renderTime() {
+  if (!q) return;
+  const el = media(), [a, b] = span(), len = Math.max(0, b - a), t = Math.max(0, el.currentTime - a);
+  $("tNow").textContent = fmt(t); $("tEnd").textContent = fmt(len);
+  if (!seeking) $("seek").value = len ? Math.round(t / len * 1000) : 0;
+  $("barProg").style.width = (len ? t / len * 100 : 0) + "%";
+  if ("mediaSession" in navigator && len && navigator.mediaSession.setPositionState) {
+    try { navigator.mediaSession.setPositionState({ duration: len, position: Math.min(t, len), playbackRate: el.playbackRate || 1 }); } catch {}
+  }
+}
+
+function markPlaying() {
+  if (!current) return;
+  const s = q && q.r === current ? stepAt(q.pos) : null;
+  for (const row of $("release").querySelectorAll("[data-n]")) {
+    const st = current.experiences[+row.dataset.x].steps[+row.dataset.n];
+    row.classList.toggle("playing", !!s && st === s && q.x === +row.dataset.x);
+    row.classList.toggle("bad", !!st.item.bad);
+  }
+}
+
+// ---------- lyrics ----------
+let lines = null;   // [{t, text}] when timed, else null
+async function loadLyrics(it) {
+  const box = $("lyrics");
+  lines = null; box.innerHTML = ""; box.className = "hidden";
+  $("npLyrics").style.opacity = it.lyrics ? 1 : .35;
+  if (!it.lyrics) return;
+  const txt = (await readText(it.lyrics)) || "";
+  if (stepAt(q.pos).item !== it) return;
+  const timed = [];
+  for (const raw of txt.replace(/\r/g, "").split("\n")) {
+    const tags = [...raw.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
+    if (!tags.length) continue;
+    const text = raw.replace(/\[[^\]]*\]/g, "").trim();
+    for (const m of tags) timed.push({ t: +m[1] * 60 + parseFloat(m[2].replace(":", ".")), text });
+  }
+  if (timed.length) {
+    timed.sort((a, b) => a.t - b.t);
+    lines = timed;
+    box.innerHTML = timed.map((l, i) => `<p data-i="${i}">${esc(l.text) || "&nbsp;"}</p>`).join("");
+  } else {
+    box.classList.add("plain");
+    box.innerHTML = `<p>${esc(txt.replace(/^\s*\[[a-z]+:[^\]]*\]\s*$/gim, "").trim())}</p>`;
+  }
+  box.classList.toggle("hidden", !showLyrics);
+  followLyrics(true);
+}
+let lastLine = -1;
+function followLyrics(force) {
+  if (!lines || !showLyrics) return;
+  const s = stepAt(q.pos), t = media().currentTime - (s.item.start || 0);
+  let i = -1;
+  for (let k = 0; k < lines.length; k++) { if (lines[k].t <= t + 0.15) i = k; else break; }
+  if (i === lastLine && !force) return;
+  lastLine = i;
+  const box = $("lyrics");
+  box.querySelectorAll("p.now").forEach((p) => p.classList.remove("now"));
+  const p = box.querySelector(`p[data-i="${i}"]`);
+  if (p) { p.classList.add("now"); box.scrollTop = p.offsetTop - box.clientHeight / 2 + p.clientHeight / 2; }
+}
+
+// ---------- lock screen and headphones ----------
+function updateSession() {
+  if (!("mediaSession" in navigator) || !q) return;
+  const it = stepAt(q.pos).item, r = q.r;
+  const art = urlOf(r.cardArt || r.cover);
+  const f = art ? files.get(r.cardArt || r.cover) : null;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: it.title, artist: it.artist || r.artist || "", album: r.title,
+      artwork: art ? [{ src: art, sizes: "512x512", type: (f && f.type) || "image/jpeg" }] : [],
+    });
+  } catch {}
+}
+if ("mediaSession" in navigator) {
+  const ms = navigator.mediaSession;
+  const set = (a, f) => { try { ms.setActionHandler(a, f); } catch {} };
+  set("play", () => media().play());
+  set("pause", () => media().pause());
+  set("previoustrack", prev);
+  set("nexttrack", () => next(false));
+  set("seekto", (d) => { if (q) media().currentTime = (stepAt(q.pos).item.start || 0) + d.seekTime; });
+}
+
+// ---------- wiring ----------
+$("openFolder").onclick = () => $("folderInput").click();
+$("openFiles").onclick = () => $("filesInput").click();
+$("openMore").onclick = () => { show("start"); history.pushState({ s: "start" }, ""); };
+async function opened(list) {
+  if (!list || !list.length) return;
+  addFiles(list);
+  await build();
+  if (!releases.length) { toast("No songs, videos or books in what you opened."); return; }
+  renderLibrary();
+  if (releases.length === 1) openRelease(releases[0]);
+  else { show("library"); history.pushState({ s: "library" }, ""); }
+}
+$("folderInput").onchange = (e) => { opened(e.target.files); e.target.value = ""; };
+$("filesInput").onchange = (e) => { opened(e.target.files); e.target.value = ""; };
+$("back").onclick = () => history.back();
+$("bar").onclick = (e) => { if (!e.target.closest("button")) openNp(); };
+$("barPlay").onclick = togglePlay;
+$("barNext").onclick = () => next(false);
+$("npClose").onclick = () => history.back();
+$("play").onclick = togglePlay;
+$("next").onclick = () => next(false);
+$("prev").onclick = prev;
+$("shuf").onclick = () => {
+  shuffle = !shuffle;
+  if (q) { const cur = q.order[q.pos]; q.order = shuffle ? shuffled(q.steps.map((_, i) => i), cur) : q.steps.map((_, i) => i); q.pos = q.order.indexOf(cur); }
+  renderNow();
+};
+$("rep").onclick = () => { repeat = { all: "one", one: "off", off: "all" }[repeat]; store.set("repeat", repeat); renderNow(); };
+$("npLyrics").onclick = () => {
+  if (!q || !stepAt(q.pos).item.lyrics) { toast("No lyrics for this one."); return; }
+  showLyrics = !showLyrics; store.set("lyrics", showLyrics);
+  $("lyrics").classList.toggle("hidden", !showLyrics); followLyrics(true);
+};
+const seek = $("seek");
+seek.addEventListener("input", () => { seeking = true; const [a, b] = span(); $("tNow").textContent = fmt(seek.value / 1000 * (b - a)); });
+seek.addEventListener("change", () => { const [a, b] = span(); media().currentTime = a + seek.value / 1000 * (b - a); seeking = false; });
+
+// Back (the phone's back gesture or button) closes Now Playing, then the release.
+window.addEventListener("popstate", () => {
+  if (!$("np").classList.contains("hidden")) { closeNp(); return; }
+  if (screen === "release" && releases.length > 1) { show("library"); return; }
+  if (screen === "start" && releases.length) { show(releases.length > 1 ? "library" : "release"); return; }
+});
+
+const s0 = SUIT_NAMES[Math.floor(Math.random() * 4)];
+$("startSuit").innerHTML = suitSvg(s0, suitColor(s0));
+if (!("webkitdirectory" in document.createElement("input"))) {
+  $("openFolder").textContent = "Open files from a card";
+  $("openFolder").onclick = () => $("filesInput").click();
+}
+</script>
+</body>
+</html>
