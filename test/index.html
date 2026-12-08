@@ -688,7 +688,7 @@ async function improveTitles(c) {
 const coverMemo = store.get("covers2", {}); // covers2: drops covers found under the old, looser rule
 const coverKey = (c) => (c.artist + "|" + c.title).toLowerCase();
 function coverPath(c) {
-  return c.cardArt || c.cover || c.embedded || (coverMemo[coverKey(c)] ? "url:" + coverMemo[coverKey(c)] : null);
+  return c.cardArt || c.cover || c.embedded || (coverMemo[c.tagKey || coverKey(c)] ? "url:" + coverMemo[c.tagKey || coverKey(c)] : null);
 }
 function coverHtml(c, opts = {}) {
   const u = urlOf(coverPath(c));
@@ -719,8 +719,26 @@ function wantCover(c) {
       frames = frames.then(() => frameOf(vid.path)).then((b) => { if (b) { c.embedded = "emb:" + c.id; files.set(c.embedded, b); refreshCover(c); } }).catch(() => {});
       return;
     }
-    if (!settings.findCovers || !(c.type === "album" || c.type === "audiobook") || coverMemo[coverKey(c)] === "") return;
-    online = online.then(() => findOnline(c)).catch(() => {});
+    if (!settings.findCovers || !(c.type === "album" || c.type === "audiobook")) return;
+    // Folder names say nothing (picked files, loose songs): use the songs' own tags,
+    // but only when every song names the same album and artist.
+    let names = null;
+    if (!c.artist || c.title === "Picked files") {
+      const audio = c.items.filter((i) => i.path && i.kind === "audio").slice(0, 60);
+      let al = null, ar = null, same = audio.length > 0;
+      for (const it of audio) {
+        const t = await readTags(it.path);
+        const a = (t.album || "").trim(), b = (t.artist || "").trim();
+        if (!a || !b || junk(a) || junk(b)) { same = false; break; }
+        if (al === null) { al = a; ar = b; } else if (!sameName(a, al) || !sameName(b, ar)) { same = false; break; }
+      }
+      if (!same) return;
+      names = { title: al, artist: ar };
+    }
+    const key = names ? (names.artist + "|" + names.title).toLowerCase() : coverKey(c);
+    if (coverMemo[key] === "") return;
+    if (names && coverMemo[key]) { c.tagKey = key; refreshCover(c); return; }
+    online = online.then(() => findOnline(c, names)).catch(() => {});
   })();
 }
 // A frame from about a tenth of the way in, for videos with no picture.
@@ -749,13 +767,15 @@ const cleanName = (s) => (s || "").replace(/\[[^\]]*\]|\([^)]*(remaster|deluxe|e
 const normName = (s) => cleanName(s).toLowerCase().replace(/\s+-\s+(single|ep)$/, "").replace(/&/g, " and ").replace(/^the\s+|,\s*the$/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
 const sameName = (a, b) => { const x = normName(a), y = normName(b); return x.length > 0 && x === y; };
 const junkArtist = /^(unknown|various|various artists|va|artist|music|media|download|downloads|sd card|internal storage)$/i;
-async function findOnline(c) {
-  const title = cleanName(c.title), artist = cleanName(c.artist);
+async function findOnline(c, names) {
+  const title = cleanName(names ? names.title : c.title), artist = cleanName(names ? names.artist : c.artist);
+  const key = names ? (names.artist + "|" + names.title).toLowerCase() : coverKey(c);
+  if (names) c.tagKey = key;
   let url = "";
   // Same rule as the app: only look online when there is a real album and artist name,
   // and only take a cover when both names agree.
   if (normName(title).length < 2 || normName(artist).length < 2 || junkArtist.test(artist) || junkArtist.test(title)) {
-    coverMemo[coverKey(c)] = ""; store.set("covers2", coverMemo); return;
+    coverMemo[key] = ""; store.set("covers2", coverMemo); return;
   }
   try {
     const qy = `release:"${title.replace(/"/g, "")}"` + (artist ? ` AND artist:"${artist.replace(/"/g, "")}"` : "");
@@ -783,7 +803,7 @@ async function findOnline(c) {
       }
     } catch {}
   }
-  coverMemo[coverKey(c)] = url;
+  coverMemo[key] = url;
   store.set("covers2", coverMemo);
   if (url) refreshCover(c);
 }
