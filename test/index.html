@@ -685,7 +685,7 @@ async function improveTitles(c) {
 }
 
 // ============================================================ covers
-const coverMemo = store.get("covers", {});
+const coverMemo = store.get("covers2", {}); // covers2: drops covers found under the old, looser rule
 const coverKey = (c) => (c.artist + "|" + c.title).toLowerCase();
 function coverPath(c) {
   return c.cardArt || c.cover || c.embedded || (coverMemo[coverKey(c)] ? "url:" + coverMemo[coverKey(c)] : null);
@@ -745,9 +745,18 @@ function frameOf(path) {
   });
 }
 const cleanName = (s) => (s || "").replace(/\[[^\]]*\]|\([^)]*(remaster|deluxe|edition|disc|cd|flac|mp3|\d{4})[^)]*\)/gi, "").replace(/^\d{1,3}\s*-\s*/, "").replace(/\s+/g, " ").trim();
+// Names agree when they match after case, "the", "&"/"and" and punctuation are ignored.
+const normName = (s) => cleanName(s).toLowerCase().replace(/\s+-\s+(single|ep)$/, "").replace(/&/g, " and ").replace(/^the\s+|,\s*the$/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
+const sameName = (a, b) => { const x = normName(a), y = normName(b); return x.length > 0 && x === y; };
+const junkArtist = /^(unknown|various|various artists|va|artist|music|media|download|downloads|sd card|internal storage)$/i;
 async function findOnline(c) {
   const title = cleanName(c.title), artist = cleanName(c.artist);
   let url = "";
+  // Same rule as the app: only look online when there is a real album and artist name,
+  // and only take a cover when both names agree.
+  if (normName(title).length < 2 || normName(artist).length < 2 || junkArtist.test(artist) || junkArtist.test(title)) {
+    coverMemo[coverKey(c)] = ""; store.set("covers2", coverMemo); return;
+  }
   try {
     const qy = `release:"${title.replace(/"/g, "")}"` + (artist ? ` AND artist:"${artist.replace(/"/g, "")}"` : "");
     const r = await fetch("https://musicbrainz.org/ws/2/release/?fmt=json&limit=5&query=" + encodeURIComponent(qy));
@@ -755,6 +764,8 @@ async function findOnline(c) {
       const j = await r.json();
       for (const rel of (j.releases || [])) {
         if ((rel.score || 0) < 85) continue;
+        const relArtist = (rel["artist-credit"] || []).map((a) => (a.name || "") + (a.joinphrase || "")).join("");
+        if (!sameName(rel.title, title) || !sameName(relArtist, artist)) continue;
         const ca = await fetch("https://coverartarchive.org/release/" + rel.id);
         if (ca.ok) { const cj = await ca.json(); const front = (cj.images || []).find((i) => i.front) || (cj.images || [])[0];
           if (front) { url = (front.thumbnails && (front.thumbnails["500"] || front.thumbnails.large)) || front.image; break; } }
@@ -766,14 +777,14 @@ async function findOnline(c) {
     try {
       const r = await fetch("https://itunes.apple.com/search?entity=album&limit=5&term=" + encodeURIComponent((artist + " " + title).trim()));
       if (r.ok) {
-        const j = await r.json(), want = title.toLowerCase();
-        const hit = (j.results || []).find((x) => (x.collectionName || "").toLowerCase().includes(want));
+        const j = await r.json();
+        const hit = (j.results || []).find((x) => sameName(x.collectionName, title) && sameName(x.artistName, artist));
         if (hit && hit.artworkUrl100) url = hit.artworkUrl100.replace("100x100", "600x600");
       }
     } catch {}
   }
   coverMemo[coverKey(c)] = url;
-  store.set("covers", coverMemo);
+  store.set("covers2", coverMemo);
   if (url) refreshCover(c);
 }
 
@@ -1059,7 +1070,7 @@ function wireSettings() {
   for (const b of document.querySelectorAll("[data-accent]")) b.onclick = () => { settings.accent = b.dataset.accent; re(); };
   $("setFind").onclick = () => { settings.findCovers = !settings.findCovers; re(); };
   $("setClean").onclick = () => { settings.clean = !settings.clean; re(); };
-  $("forget").onclick = () => { for (const k of Object.keys(coverMemo)) delete coverMemo[k]; store.set("covers", coverMemo); toast("Found covers forgotten."); };
+  $("forget").onclick = () => { for (const k of Object.keys(coverMemo)) delete coverMemo[k]; store.set("covers2", coverMemo); toast("Found covers forgotten."); };
 }
 
 // ---- menus
