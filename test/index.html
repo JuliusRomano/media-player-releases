@@ -1396,19 +1396,54 @@ function followLyrics(force) {
 }
 
 // ---- lock screen, headphones, car
+// The lock screen keeps only pictures it can read on its own, so the cover
+// is redrawn into a small data picture (kept per cover).
+const lockArt = new Map();
+function artFor(path) {
+  if (!path) return Promise.resolve(null);
+  if (lockArt.has(path)) return lockArt.get(path);
+  const p = new Promise((res) => {
+    const src = urlOf(path);
+    if (!src) return res(null);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const n = 512, cv = document.createElement("canvas");
+        cv.width = n; cv.height = n;
+        const g = cv.getContext("2d"), s = Math.min(img.naturalWidth, img.naturalHeight);
+        g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, n, n);
+        res(cv.toDataURL("image/jpeg", 0.86));
+      } catch { res(null); }
+    };
+    img.onerror = () => res(null);
+    img.src = src;
+  });
+  lockArt.set(path, p);
+  return p;
+}
 function updateSession() {
   if (!("mediaSession" in navigator) || !q) return;
-  const it = stepAt(q.pos).item, c = it.r, cp = coverPath(c), art = urlOf(cp), f = cp && files.get(cp);
-  try {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: it.title, artist: it.artist || c.artist || "", album: c.title,
-      artwork: art ? [{ src: art, sizes: "512x512", type: (f && f.type) || "image/jpeg" }] : [] });
-  } catch {}
+  const it = stepAt(q.pos).item, c = it.r, cp = coverPath(c);
+  const meta = (art) => {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: it.title || "", artist: it.artist || c.artist || "", album: c.title || "",
+        artwork: art ? [{ src: art, sizes: "512x512", type: "image/jpeg" }] : [] });
+    } catch {}
+  };
+  meta(null);
+  artFor(cp).then((art) => { if (q && stepAt(q.pos).item === it) meta(art); });
 }
 if ("mediaSession" in navigator) {
   const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch {} };
   set("play", () => media().play()); set("pause", () => media().pause());
   set("previoustrack", prev); set("nexttrack", () => next(false));
+  // No 10-second skips: with these cleared, iPhones show previous and next.
+  set("seekbackward", null); set("seekforward", null);
   set("seekto", (d) => { if (q) media().currentTime = (stepAt(q.pos).item.start || 0) + d.seekTime; });
+  // Safari clears the lock screen when a new file starts: fill it in again.
+  for (const ev of ["playing", "loadedmetadata"]) {
+    document.addEventListener(ev, (e) => { if (e.target && (e.target.tagName === "AUDIO" || e.target.tagName === "VIDEO")) updateSession(); }, true);
+  }
 }
 
 // ============================================================ books
