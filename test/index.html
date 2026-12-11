@@ -1430,16 +1430,24 @@ function updateSession() {
         artwork: art ? [{ src: art, sizes: "512x512", type: "image/jpeg" }] : [] });
     } catch {}
   };
+  setHandlers();
   meta(null);
   artFor(cp).then((art) => { if (q && stepAt(q.pos).item === it) meta(art); });
 }
-if ("mediaSession" in navigator) {
+// Lock-screen buttons. Safari can drop them when a new file starts, and then
+// shows 10-second skips instead of previous/next, so they are set again with
+// the song details every time.
+function setHandlers() {
+  if (!("mediaSession" in navigator)) return;
   const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch {} };
   set("play", () => media().play()); set("pause", () => media().pause());
   set("previoustrack", prev); set("nexttrack", () => next(false));
   // No 10-second skips: with these cleared, iPhones show previous and next.
   set("seekbackward", null); set("seekforward", null);
   set("seekto", (d) => { if (q) media().currentTime = (stepAt(q.pos).item.start || 0) + d.seekTime; });
+}
+if ("mediaSession" in navigator) {
+  setHandlers();
   // Safari clears the lock screen when a new file starts: fill it in again.
   for (const ev of ["playing", "loadedmetadata"]) {
     document.addEventListener(ev, (e) => { if (e.target && (e.target.tagName === "AUDIO" || e.target.tagName === "VIDEO")) updateSession(); }, true);
