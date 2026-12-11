@@ -1397,8 +1397,14 @@ function followLyrics(force) {
 
 // ---- lock screen, headphones, car
 // The lock screen keeps only pictures it can read on its own, so the cover
-// is redrawn into a small data picture (kept per cover).
+// is redrawn into a small picture (kept per cover). Where the helper (sw.js)
+// runs, the picture also gets a real address, which iPhones need.
 const lockArt = new Map();
+let artCount = 0;
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (window.caches) caches.delete("lockart").catch(() => {});
+}
 function artFor(path) {
   if (!path) return Promise.resolve(null);
   if (lockArt.has(path)) return lockArt.get(path);
@@ -1412,7 +1418,15 @@ function artFor(path) {
         cv.width = n; cv.height = n;
         const g = cv.getContext("2d"), s = Math.min(img.naturalWidth, img.naturalHeight);
         g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, n, n);
-        res(cv.toDataURL("image/jpeg", 0.86));
+        const data = cv.toDataURL("image/jpeg", 0.86);
+        if (!(window.caches && navigator.serviceWorker && navigator.serviceWorker.controller)) return res([data]);
+        cv.toBlob((b) => {
+          if (!b) return res([data]);
+          const url = new URL("art/" + (++artCount) + ".jpg", location.href).href;
+          caches.open("lockart")
+            .then((c) => c.put(url, new Response(b, { headers: { "Content-Type": "image/jpeg" } })))
+            .then(() => res([url, data]), () => res([data]));
+        }, "image/jpeg", 0.86);
       } catch { res(null); }
     };
     img.onerror = () => res(null);
@@ -1427,7 +1441,7 @@ function updateSession() {
   const meta = (art) => {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({ title: it.title || "", artist: it.artist || c.artist || "", album: c.title || "",
-        artwork: art ? [{ src: art, sizes: "512x512", type: "image/jpeg" }] : [] });
+        artwork: art ? art.map((src) => ({ src, sizes: "512x512", type: "image/jpeg" })) : [] });
     } catch {}
   };
   setHandlers();
