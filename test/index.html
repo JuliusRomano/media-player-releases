@@ -556,6 +556,17 @@ function guessCover(paths) {
   for (const w of pref) { const hit = pics.find((p) => stem(p).toLowerCase().includes(w)); if (hit) return hit; }
   return pics.sort(natural)[0] || null;
 }
+// The listener's own lyrics, in the owner folder of any folder around the
+// song (the app puts them there). They win over the ones that came with it.
+function ownLyrics(path, start) {
+  if (!path) return null;
+  const parts = path.split("/"), name = stem(path) + (typeof start === "number" ? " [" + Math.floor(start) + "]" : "");
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const x = [...parts.slice(0, i), "owner", "text", ...parts.slice(i, -1), name].join("/");
+    for (const e of [".lrc", ".txt"]) if (files.has(x + e)) return x + e;
+  }
+  return null;
+}
 function lyricsFor(path) {
   const d = dir(path), s = stem(path), parent = dir(d), c = [];
   const pre = (x) => (x ? x + "/" : "");
@@ -595,7 +606,7 @@ async function build() {
       const path = resolve(root, it.file);
       const item = { id: it.id || "i" + i, path, title: it.title || (it.file ? titleFromFile(it.file) : "Untitled"),
         kind: it.kind || (path ? kindOf(path) : "audio"), artist: it.artist || null, explicit: !!it.explicit,
-        clean: resolve(root, it.clean), lyrics: resolve(root, it.lyrics) || (path ? lyricsFor(path) : null),
+        clean: resolve(root, it.clean), lyrics: ownLyrics(path, it.start) || resolve(root, it.lyrics) || (path ? lyricsFor(path) : null),
         start: typeof it.start === "number" ? it.start : null, end: typeof it.end === "number" ? it.end : null,
         captions: (it.captions || []).map((c) => ({ path: resolve(root, c && c.file), lang: (c && c.lang) || "" })).filter((c) => c.path), r };
       if (item.kind === "video" && !item.captions.length && path) item.captions = subsFor(path);
@@ -642,7 +653,7 @@ async function build() {
     const title = (parts.pop() || "Picked files").replace(/^\d{1,4}\s*[-.]\s*/, "").replace(/\s*[([]\d{4}[)\]]\s*$/, "").trim() || "Untitled";
     let artist = "";
     while (parts.length) { const a = parts.pop(); if (GENERIC.test(a)) break; if (SKIP_ARTIST.test(a)) continue; artist = a; break; }
-    const items = list.map((p, i) => ({ id: "f" + i, path: p, title: titleFromFile(p), kind: kindOf(p), lyrics: lyricsFor(p), captions: kindOf(p) === "video" ? subsFor(p) : [] }));
+    const items = list.map((p, i) => ({ id: "f" + i, path: p, title: titleFromFile(p), kind: kindOf(p), lyrics: ownLyrics(p) || lyricsFor(p), captions: kindOf(p) === "video" ? subsFor(p) : [] }));
     const type = vids.length === list.length ? "show" : list.some((p) => ext(p) === "m4b") || /audiobooks/i.test(d) ? "audiobook" : "album";
     const c = { id: "folder:" + d, root: d, title, artist, type, cover: guessCover(near), items, description: "", credits: "", experiences: [] };
     items.forEach((it) => (it.r = c));
