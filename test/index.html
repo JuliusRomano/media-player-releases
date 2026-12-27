@@ -171,6 +171,44 @@
     -webkit-user-select: text; user-select: text; }
   #rbody img { max-width: 100%; height: auto; }
   #rbody .chap + .chap { margin-top: 2em; padding-top: 1em; border-top: 1px solid var(--line); }
+  #rbody.text p { white-space: pre-wrap; margin: 0 0 1em; }
+  #rbody.text p.lined { white-space: pre; overflow-x: auto; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85em; }
+  #rbody blockquote { margin: 0 0 1em; padding-left: 14px; border-left: 3px solid var(--red); }
+
+  /* photos, booklets, lyric sheets and things to read */
+  .strip { display: flex; gap: 10px; overflow-x: auto; padding: 6px 16px 14px; scrollbar-width: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .strip > button { flex: none; text-align: left; }
+  .pic { display: block; height: 138px; width: auto; min-width: 60px; max-width: 74vw; object-fit: cover; border-radius: 8px; background: var(--s1); }
+  .strip .t { font-weight: 600; font-size: 14px; margin-top: 6px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .strip .a { color: var(--muted); font-size: 12.5px; }
+  .nopic { display: grid; place-items: center; width: 104px; }
+  .nopic svg { width: 40px; height: 40px; fill: var(--muted); }
+  #npTabs { display: flex; justify-content: center; gap: 6px; padding: 2px 12px 6px; }
+  #npTabs button { height: 34px; padding: 0 13px; border-radius: 17px; color: var(--muted); font-size: 14.5px; font-weight: 600; }
+  #npTabs button.on { background: var(--s2); color: var(--text); }
+  #stage .sheetpic { max-width: 100%; max-height: 100%; border-radius: 6px; display: block; }
+  #stage .shot { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 10px; min-height: 0; }
+  #stage .shot img { flex: 0 1 auto; min-height: 0; max-width: 100%; object-fit: contain; margin: 0 auto; border-radius: 6px; }
+  #stage .shot .words { flex: none; display: flex; align-items: center; gap: 6px; }
+  #stage .shot .words > div { flex: 1; min-width: 0; font-size: 14.5px; }
+  #stage .shot .by { color: var(--muted); font-size: 13px; }
+
+  /* a picture as big as the screen */
+  #viewer { position: fixed; inset: 0; background: #000; color: #fff; z-index: 20; }
+  #vtrack { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y; }
+  #vtrack::-webkit-scrollbar { display: none; }
+  #vtrack.held { overflow-x: hidden; }
+  .vs { flex: none; width: 100%; height: 100%; display: flex; overflow: auto; scroll-snap-align: center; scroll-snap-stop: always; scrollbar-width: none; touch-action: pan-x pan-y; }
+  .vs img { margin: auto; max-width: 100%; max-height: 100%; -webkit-user-drag: none; }
+  .vtop, .vbot { position: absolute; left: 0; right: 0; display: flex; align-items: center; transition: opacity .2s; }
+  .vtop { top: 0; padding: calc(6px + var(--safe-t)) 6px 24px; background: linear-gradient(rgba(0,0,0,.6), transparent); }
+  .vtop div { flex: 1; text-align: right; padding-right: 14px; font-size: 14px; }
+  .vbot { bottom: 0; padding: 30px 8px calc(14px + var(--safe-b)) 20px; background: linear-gradient(transparent, rgba(0,0,0,.72)); gap: 4px; }
+  .vbot .words { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; }
+  .vbot .by { font-weight: 400; font-size: 13px; color: rgba(255,255,255,.75); }
+  #viewer.bare .vtop, #viewer.bare .vbot { opacity: 0; pointer-events: none; }
+  #viewer .icon-btn[disabled] { opacity: .3; }
   .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + var(--safe-b)); background: var(--inv);
     color: var(--invtext); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 40; max-width: 90%; }
   input[type=file] { display: none; }
@@ -202,6 +240,7 @@
     <div class="from" id="npFrom"></div>
     <button class="icon-btn" id="npMore" aria-label="More"><svg viewBox="0 0 24 24"><path d="M12 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg></button>
   </div>
+  <div id="npTabs" class="hidden" role="tablist"></div>
   <div id="stage"><div id="lyrics" class="hidden"></div><div id="queueView" class="hidden"></div></div>
   <div class="meta"><div class="txt"><div class="t" id="npTitle"></div><div class="a" id="npArtist"></div></div>
     <button class="icon-btn heart" id="npHeart" aria-label="Favorite"></button></div>
@@ -234,6 +273,14 @@
   <div id="rbody"></div>
 </div>
 
+<div id="viewer" class="hidden" role="dialog" aria-label="Picture">
+  <div id="vtrack"></div>
+  <div class="vtop"><button class="icon-btn" id="vClose" aria-label="Close picture"><svg viewBox="0 0 24 24"><path d="M15.4 4.6 8 12l7.4 7.4-1.4 1.4L5.2 12 14 3.2z"/></svg></button><div id="vCount"></div></div>
+  <div class="vbot"><div class="words"><div id="vCap"></div><div class="by" id="vBy"></div></div>
+    <button class="icon-btn" id="vPrev" aria-label="Previous picture"><svg viewBox="0 0 24 24"><path d="M15.4 4.6 8 12l7.4 7.4-1.4 1.4L5.2 12 14 3.2z"/></svg></button>
+    <button class="icon-btn" id="vNext" aria-label="Next picture"><svg viewBox="0 0 24 24"><path d="m8.6 4.6 7.4 7.4-7.4 7.4L10 21l9-9-9-9z"/></svg></button></div>
+</div>
+
 <div id="sheetBack" class="hidden"></div>
 <div id="sheet" class="hidden" role="dialog"></div>
 
@@ -249,6 +296,8 @@ const AUDIO = new Set(["mp3","m4a","aac","flac","wav","aif","aiff","ogg","oga","
 const VIDEO = new Set(["mp4","m4v","mov","mkv","webm","avi","3gp","ts","wmv","flv"]);
 const IMAGE = new Set(["jpg","jpeg","png","webp","gif"]);
 const BOOK = new Set(["epub","pdf"]);
+const TEXT = new Set(["txt","md","markdown"]);
+const PLAYS = (it) => it.kind === "audio" || it.kind === "video";
 const ext = (p) => { const n = p.split("/").pop(); const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : ""; };
 const base = (p) => p.split("/").pop();
 const stem = (p) => { const n = base(p); const i = n.lastIndexOf("."); return i > 0 ? n.slice(0, i) : n; };
@@ -283,6 +332,7 @@ const ICON = {
   more: '<svg viewBox="0 0 24 24"><path d="M12 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>',
   heart: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 21C5.5 15.6 2 12.4 2 8.4 2 5.4 4.4 3 7.3 3c1.9 0 3.6 1 4.7 2.5C13.1 4 14.8 3 16.7 3 19.6 3 22 5.4 22 8.4c0 4-3.5 7.2-10 12.6z"/></svg>',
   heartOff: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 21C5.5 15.6 2 12.4 2 8.4 2 5.4 4.4 3 7.3 3c1.9 0 3.6 1 4.7 2.5C13.1 4 14.8 3 16.7 3 19.6 3 22 5.4 22 8.4c0 4-3.5 7.2-10 12.6zm0-2.7c5.4-4.6 8-7.1 8-9.9C20 6.5 18.5 5 16.7 5c-1.5 0-2.8 1-3.6 2.4h-2.2C10.1 6 8.8 5 7.3 5 5.5 5 4 6.5 4 8.4c0 2.8 2.6 5.3 8 9.9z"/></svg>',
+  pages: '<svg viewBox="0 0 24 24"><path d="M5 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5zm2 2v14h9V5zm12 2h2v12a2 2 0 0 1-2 2z"/></svg>',
   repAll: '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg>',
   repOne: '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2zm-4-2V9h-1l-2 1v1h1.5v4z"/></svg>',
 };
@@ -328,7 +378,7 @@ const MIME = { mp3: "audio/mpeg", m4a: "audio/mp4", m4b: "audio/mp4", aac: "audi
   aif: "audio/aiff", aiff: "audio/aiff", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", caf: "audio/x-caf",
   mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska",
   jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif",
-  pdf: "application/pdf", epub: "application/epub+zip", vtt: "text/vtt", srt: "text/plain", lrc: "text/plain", txt: "text/plain", json: "application/json" };
+  md: "text/plain", markdown: "text/plain", cbz: "application/zip", pdf: "application/pdf", epub: "application/epub+zip", vtt: "text/vtt", srt: "text/plain", lrc: "text/plain", txt: "text/plain", json: "application/json" };
 // Safari won't play a blob it can't name, so every file gets a type.
 const typed = (blob, name) => (blob.type ? blob : new File([blob], base(name), { type: MIME[ext(name)] || "application/octet-stream" }));
 function addFiles(list) {
@@ -613,10 +663,18 @@ async function build() {
       r.items.push(item); byId.set(item.id, item);
     });
     for (const e of (Array.isArray(j.experiences) ? j.experiences : [])) {
-      const steps = (e.steps || []).map((s) => s && byId.get(s.item) ? { item: byId.get(s.item), show: s.show || null } : null).filter(Boolean);
+      // Pictures between the songs belong to the song after them.
+      const steps = []; let pics = [];
+      for (const s of e.steps || []) {
+        const item = byId.get(s && typeof s === "object" ? s.item : s);
+        if (!item) continue;
+        if (item.kind === "image") { if (item.path) pics.push(item.path); }
+        else if (PLAYS(item)) { steps.push({ item, show: (s && s.show) || null, pics }); pics = []; }
+      }
+      if (steps.length) steps[steps.length - 1].pics.push(...pics);
       if (steps.length) r.experiences.push({ title: e.title || "Experience", steps });
     }
-    if (!r.experiences.length) r.experiences.push({ title: "Play all", steps: r.items.filter((i) => i.kind !== "book").map((i) => ({ item: i })) });
+    if (!r.experiences.length) r.experiences.push({ title: "Play all", steps: r.items.filter(PLAYS).map((i) => ({ item: i })) });
     for (const p of paths) if (root === "" || p.startsWith(root + "/")) used.add(p);
     collections.push(r);
   }
@@ -660,9 +718,84 @@ async function build() {
     c.experiences.push({ title: type === "show" ? "Episodes" : type === "audiobook" ? "Chapters" : "Songs", steps: items.map((i) => ({ item: i })) });
     collections.push(c);
   }
+  // A zine in an album's own Zine or Extras folder comes with the album.
+  collections = collections.filter((c) => !(c.book && groups.has(dir(c.root)) && (PAGES.test(words(base(c.root))) || SHEETS.test(words(base(c.root))) || BONUS.test(words(base(c.root))))));
+  for (const c of collections) c.extras = findExtras(c, paths);
   collections.sort((a, b) => natural(a.title, b.title));
   _artists = null;
 }
+
+// ---- what an album brings besides what plays: from info.json when it says,
+// otherwise from the names of the folders and files (the same rules as the app).
+const SHEETS = /^(lyric sheets?|lyrics?|sheets|handwritten|handwritten lyrics)$/;
+const PAGES = /^(booklets?|inlay|liner notes|insert|(fan)?zines?|magazines?|comics?|program(me)?|pages)$/;
+const BONUS = /^(art|artwork|scans?|covers?|images|pictures|photos?|pics|gallery|extras?|bonus|texts?|notes|docs|pdf|reading)$/;
+const SHARED = /^(music|downloads?|media|documents|movies|films|videos?|pictures|photos|dcim|camera|desktop|books|audiobooks|podcasts|shows|tv|tv shows|public|my music|my documents)$/i;
+const words = (x) => x.toLowerCase().replace(/[_\-.\s]+/g, " ").trim();
+const plainName = (x) => words(x).normalize("NFD").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+const pictureName = (x) => { const t = x.replace(/[_\-.\s]+/g, " ").trim().replace(/(^|\D)0+(\d)/g, "$1$2"); return t ? t[0].toUpperCase() + t.slice(1) : x; };
+const captionFrom = (p) => /^(img|dsc|dscn|dscf|pict|pic|image|photo|p|pxl|screenshot|scan)?[ _-]*[\d _-]+$/i.test(stem(p)) ? "" : pictureName(stem(p));
+function findExtras(c, paths) {
+  const x = { photos: [], sheets: [], booklets: [], reading: [] }, sets = new Map(), taken = new Set([c.cover, c.cardArt]);
+  const toSet = (name, p) => { if (!sets.has(name)) sets.set(name, []); sets.get(name).push({ path: p, caption: "", by: "" }); };
+  const words_ = (v) => (typeof v === "string" ? v.trim() : "");
+  let only = false;
+  for (const it of (c.info && c.info.items) || []) {
+    if (!it || !["image", "text", "book"].includes(it.kind)) continue;
+    const path = resolve(c.root, it.file); if (!path) continue;
+    taken.add(path);
+    const title = words_(it.title);
+    if (it.kind === "image") {
+      only = true;
+      const song = it.for && c.items.find((i) => i.id === it.for);
+      const pic = { path, caption: words_(it.caption) || title, by: [words_(it.by), words_(it.date)].filter(Boolean).join(", "), song: song ? song.path : null };
+      if (it.group === "sheet") x.sheets.push(pic);
+      else if (it.group === "booklet" || it.group === "zine") toSet(words_(it.set) || (it.group === "zine" ? "Zine" : "Booklet"), path);
+      else if (it.group !== "art" || path !== c.cover && path !== c.cardArt) x.photos.push(pic);
+    } else if (ext(path) === "cbz") x.booklets.push({ title: title || pictureName(stem(path)), file: path, pages: [] });
+    else if (TEXT.has(ext(path)) || BOOK.has(ext(path))) x.reading.push({ path, title: title || pictureName(stem(path)) });
+  }
+  if (c.info && c.info.only_listed === true) only = true;
+  // A loose file in a folder it shares with others brings nothing.
+  const inside = (p) => p.startsWith(c.root + "/");
+  const alone = c.root && (c.release || !SHARED.test(base(c.root)) && !collections.some((o) => o !== c && o.type !== "book" && (o.root === c.root || (o.root || "").startsWith(c.root + "/"))));
+  if (!only && alone && c.type !== "book") {
+    const mine = paths.filter(inside), stems = new Set(mine.filter((p) => AUDIO.has(ext(p)) || VIDEO.has(ext(p))).map((p) => stem(p).toLowerCase()));
+    const byName = new Map(c.items.filter((i) => i.path).map((i) => [plainName(titleFromFile(i.path)), i]));
+    const songOf = (st) => {
+      const plain = words(st).replace(/\b(lyric sheet|lyrics?|sheet|handwritten)\b/g, " ").trim();
+      return byName.get(plainName(plain.replace(/^\d+\s+/, ""))) || (/^\d+$/.test(plain) ? c.items[+plain - 1] : null) || null;
+    };
+    const sizes = new Set([c.cover, c.cardArt].filter((p) => files.has(p)).map((p) => files.get(p).size));
+    for (const p of mine) {
+      if (taken.has(p)) continue;
+      const e = ext(p), st = stem(p), low = words(st), parts = p.slice(c.root.length + 1).split("/").slice(0, -1);
+      if (parts[0] === "owner") continue;
+      const folder = parts.length ? words(parts[parts.length - 1]) : "", above = parts.length > 1 ? words(parts[parts.length - 2]) : "";
+      if (IMAGE.has(e)) {
+        if (low.startsWith("albumart") || (!folder && low === "artist") || [...stems].some((m) => m && st.toLowerCase().startsWith(m))) continue;
+        if (c.type === "show" && /^season|^s\d|poster|fanart|banner/.test(low)) continue;
+        const size = files.get(p).size; if (size < 8000 || sizes.has(size)) continue; sizes.add(size);
+        if (SHEETS.test(folder) || /\b(lyric sheet|lyrics|handwritten)\b/.test(low)) { const song = songOf(st); x.sheets.push({ path: p, caption: song ? song.title : captionFrom(p), by: "", song: song ? song.path : null }); }
+        else if (PAGES.test(above)) toSet(pictureName(parts[parts.length - 1]), p);
+        else if (PAGES.test(folder) || /^(booklet|page|inlay|zine)\b/.test(low)) toSet(PAGES.test(folder) && folder !== "pages" ? pictureName(parts[parts.length - 1]) : "Booklet", p);
+        else x.photos.push({ path: p, caption: captionFrom(p), by: "" });
+      } else if (e === "cbz") x.booklets.push({ title: pictureName(st), file: p, pages: [] });
+      else if (BOOK.has(e)) x.reading.push({ path: p, title: pictureName(st) });
+      else if (TEXT.has(e)) {
+        if (stems.has(st.toLowerCase()) || folder === "lyrics" || songOf(st) || files.get(p).size > 4 << 20) continue;
+        if (c.release && (low === "readme" || low === "checksums" || folder === "text" && low === "lyrics")) continue;
+        if (/^(checksums?|md5|sha256|folder|eac|foobar2000|audiochecker|accurip|tracklist log)$| log$|fingerprint/.test(low)) continue;
+        x.reading.push({ path: p, title: pictureName(st) });
+      }
+    }
+  }
+  x.booklets.unshift(...[...sets].map(([title, pages]) => ({ title, pages })));
+  // Books beside an album are listed with it, not a second time by themselves.
+  return x;
+}
+const sheetOf = (c, it) => (c && c.extras ? c.extras.sheets.find((p) => p.song && p.song === it.path) : null);
+
 const section = (c) => c.type === "album" ? "music" : c.type === "show" ? "shows" : c.type === "movie" ? "movies" : "books";
 const inSection = (s) => collections.filter((c) => section(c) === s);
 let _artists = null;
@@ -847,6 +980,7 @@ function go(r) {
 }
 window.addEventListener("popstate", () => {
   if (!$("sheet").classList.contains("hidden")) { closeSheet(true); return; }
+  if (!$("viewer").classList.contains("hidden")) { closeViewer(); return; }
   if (!$("reader").classList.contains("hidden")) { $("reader").classList.add("hidden"); return; }
   if (!$("np").classList.contains("hidden")) { $("np").classList.add("hidden"); return; }
   if (stack.length) { const s = stack.pop(); route = s.route; render(); window.scrollTo(0, s.y); }
@@ -984,7 +1118,7 @@ function collectionHtml(c) {
   const by = c.artist ? (section(c) === "music" ? `<button data-goartist="1">${esc(c.artist)}</button>` : esc(c.artist)) : "";
   const h = [];
   h.push(`<div class="head">${coverHtml(c, { label: true })}<div><h2>${esc(c.title)}</h2><div class="by">${by}</div>
-    <div class="kindl">${c.release ? "Card release · " : ""}${typeWord(c)} · ${c.items.length} ${c.items.length === 1 ? "file" : "files"}</div></div></div>`);
+    <div class="kindl">${c.release ? "Card release · " : ""}${typeWord(c)} · ${esc(countOf(c))}</div></div></div>`);
   h.push(`<div class="actions">`);
   const steps = c.experiences[0] ? c.experiences[0].steps : [];
   if (steps.length) {
@@ -1012,14 +1146,34 @@ function collectionHtml(c) {
       h.push(`<button class="row ${it.bad ? "bad" : ""}" data-x="0" data-n="${n}"><span class="n">${n + 1}</span><div class="main"><div>${esc(it.title)}${it.explicit ? '<span class="e" aria-label="explicit">E</span>' : ""}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}${part}</div>${watched}<span class="more icon-btn" data-more="1" aria-label="More">${ICON.more}</span></button>`);
     });
   }
-  const books = c.items.filter((i) => i.kind === "book");
-  if (books.length) {
-    h.push(`<div class="label">Books</div>`);
-    books.forEach((b, i) => h.push(`<button class="row" data-book="${i}"><div class="main"><div>${esc(b.title)}</div><div class="sub">${ext(b.path || "").toUpperCase()}</div></div></button>`));
+  const x = c.extras;
+  if (x) {
+    const strip = (list, word) => `<div class="label">${word}</div><div class="strip">` + list.map((p, i) => `<button data-pic="${word}|${i}" aria-label="${esc(p.caption || word + " " + (i + 1))}"><img class="pic" src="${esc(urlOf(p.path))}" alt="" loading="lazy"></button>`).join("") + `</div>`;
+    if (x.photos.length) h.push(strip(x.photos, "Photos"));
+    if (x.booklets.length) h.push(`<div class="label">${x.booklets.length === 1 && x.booklets[0].pages.length ? "Booklet" : "Booklets and zines"}</div><div class="strip">` + x.booklets.map((b, i) =>
+      `<button data-set="${i}">${b.pages.length ? `<img class="pic" src="${esc(urlOf(b.pages[0].path))}" alt="" loading="lazy">` : `<div class="pic nopic" data-first="${i}">${ICON.pages}</div>`}<div class="t">${esc(b.title)}</div><div class="a">${b.pages.length ? b.pages.length + (b.pages.length === 1 ? " page" : " pages") : "Zine"}</div></button>`).join("") + `</div>`);
+    if (x.sheets.length) h.push(strip(x.sheets, "Lyric sheets"));
+    if (x.reading.length) {
+      h.push(`<div class="label">To read</div>`);
+      x.reading.forEach((b, i) => h.push(`<button class="row" data-read="${i}"><div class="main"><div>${esc(b.title)}</div><div class="sub">${TEXT.has(ext(b.path)) ? "Text" : ext(b.path).toUpperCase()}</div></div></button>`));
+    }
   }
   if (c.credits) h.push(`<div class="label">Credits</div><div class="desc">${esc(c.credits)}</div>`);
   h.push(`<div style="height:24px"></div>`);
   return h.join("");
+}
+// "4 songs, a video, 8 photos"
+function countOf(c) {
+  const n = (k) => c.items.filter((i) => i.kind === k).length, x = c.extras || {}, a = n("audio"), v = n("video"), out = [];
+  const some = (k, one, many) => { if (k) out.push(k === 1 ? one : k + " " + many); };
+  some(a, "1 " + (c.type === "audiobook" ? "part" : "song"), c.type === "audiobook" ? "parts" : "songs");
+  some(v, c.type === "show" ? "1 episode" : "a video", c.type === "show" ? "episodes" : "videos");
+  some((x.photos || []).length, "a photo", "photos");
+  some((x.booklets || []).filter((b) => b.pages.length).length, "a booklet", "booklets");
+  some((x.booklets || []).filter((b) => !b.pages.length).length, "a zine", "zines");
+  some((x.sheets || []).length, "a lyric sheet", "lyric sheets");
+  some((x.reading || []).length, "something to read", "things to read");
+  return out.join(", ");
 }
 function wireCollection(c) {
   const steps = c.experiences[0] ? c.experiences[0].steps : [];
@@ -1046,7 +1200,14 @@ function wireCollection(c) {
     };
     longPress(b, () => itemMenu(it, c));
   }
-  for (const b of document.querySelectorAll("[data-book]")) b.onclick = () => openBookItem(c.items.filter((i) => i.kind === "book")[+b.dataset.book], c);
+  const x = c.extras || {};
+  for (const b of document.querySelectorAll("[data-read]")) b.onclick = () => openBookItem(x.reading[+b.dataset.read], c);
+  for (const b of document.querySelectorAll("[data-pic]")) b.onclick = () => { const [w, i] = b.dataset.pic.split("|"); openViewer(w === "Photos" ? x.photos : x.sheets, +i); };
+  for (const b of document.querySelectorAll("[data-set]")) b.onclick = () => openSet(x.booklets[+b.dataset.set]);
+  // The front page of a zipped zine, once it's been looked up.
+  for (const b of document.querySelectorAll("[data-first]")) firstPage(x.booklets[+b.dataset.first]).then((u) => { if (u && b.isConnected) b.outerHTML = `<img class="pic" src="${esc(u)}" alt="">`; });
+  const big = document.querySelector(".head .cover");
+  if (big) big.onclick = () => { const p = c.cardArt || coverPath(c); if (p) openViewer([...new Set([p, c.cover].filter(Boolean))].map((path) => ({ path, caption: c.title, by: c.artist })), 0); };
 }
 function resumeCollection(c) {
   if (!c) return;
@@ -1218,6 +1379,7 @@ function load(at, autoplay) {
     el.addEventListener("loadedmetadata", () => { if (start > 0) { try { el.currentTime = start; } catch {} } el.playbackRate = settings.speed || 1; }, { once: true });
   }
   if (autoplay) el.play().catch(() => {});
+  npShot = 0;
   renderNow(); loadLyrics(it); updateSession(); markPlaying();
 }
 function ensureVideo() {
@@ -1307,7 +1469,9 @@ function renderNow() {
   $("npHeart").innerHTML = fav ? ICON.heart : ICON.heartOff; $("npHeart").style.color = fav ? "var(--red)" : "var(--muted)";
   const stage = $("stage"), lyr = $("lyrics");
   [...stage.children].forEach((x) => { if (x !== lyr && x.id !== "queueView") x.remove(); });
+  const view = tabsFor(s);
   if (wantsPicture(s)) stage.insertBefore(ensureVideo(), lyr);
+  else if (view === "sheet" || view === "photos") stage.insertBefore(stagePicture(s, view), lyr);
   else { const d = document.createElement("div"); d.innerHTML = coverHtml(c, { label: true }); stage.insertBefore(d.firstChild, lyr); }
   $("npFull").classList.toggle("hidden", !wantsPicture(s));
   $("shuf").classList.toggle("on", shuffle);
@@ -1317,6 +1481,49 @@ function renderNow() {
   $("rep").setAttribute("aria-label", "Repeat: " + settings.repeat);
   renderPlayState(); renderTime(); renderTools();
   if (!$("queueView").classList.contains("hidden")) renderQueue();
+}
+// Cover, Sheet, Photos: only what the album has. One at a time: a sheet or a
+// photo takes the cover's place and never covers it.
+let npView = "cover", npShot = 0;
+const shotsFor = (s) => {
+  const all = (s.item.r.extras || {}).photos || [];
+  const own = (s.pics || []).map((p) => all.find((x) => x.path === p)).filter(Boolean);
+  return own.length ? [...own, ...all.filter((x) => !own.includes(x))] : all;
+};
+function tabsFor(s) {
+  const box = $("npTabs"), has = [["cover", "Cover"]];
+  if (!wantsPicture(s)) { if (sheetOf(s.item.r, s.item)) has.push(["sheet", "Sheet"]); if (shotsFor(s).length) has.push(["photos", "Photos"]); }
+  const view = has.some(([k]) => k === npView) ? npView : "cover";
+  box.classList.toggle("hidden", has.length < 2);
+  box.innerHTML = has.map(([k, l]) => `<button role="tab" aria-selected="${view === k}" class="${view === k ? "on" : ""}" data-v="${k}">${l}</button>`).join("");
+  for (const b of box.querySelectorAll("[data-v]")) b.onclick = () => {
+    npView = b.dataset.v; npShot = 0;
+    if (npView !== "cover") { $("lyrics").classList.add("hidden"); $("queueView").classList.add("hidden"); $("npQueue").classList.remove("on"); if (settings.showLyrics) { settings.showLyrics = false; saveSettings(); } }
+    renderNow();
+  };
+  return view;
+}
+function stagePicture(s, view) {
+  const d = document.createElement("div");
+  if (view === "sheet") {
+    const p = sheetOf(s.item.r, s.item);
+    d.style.cssText = "display:contents";
+    d.innerHTML = `<img class="sheetpic" src="${esc(urlOf(p.path))}" alt="${esc("Lyric sheet: " + s.item.title)}">`;
+    d.firstChild.onclick = () => openViewer([p], 0);
+    return d;
+  }
+  const list = shotsFor(s), i = Math.min(npShot, list.length - 1), p = list[i];
+  d.className = "shot";
+  d.innerHTML = `<img src="${esc(urlOf(p.path))}" alt="${esc(p.caption || "Photo")}"><div class="words"><div>${esc(p.caption || "")}<div class="by">${esc(p.by || (p.caption ? "" : i + 1 + " of " + list.length))}</div></div>
+    <button class="icon-btn" data-d="-1" aria-label="Previous photo"><svg viewBox="0 0 24 24"><path d="M15.4 4.6 8 12l7.4 7.4-1.4 1.4L5.2 12 14 3.2z"/></svg></button>
+    <button class="icon-btn" data-d="1" aria-label="Next photo"><svg viewBox="0 0 24 24"><path d="m8.6 4.6 7.4 7.4-7.4 7.4L10 21l9-9-9-9z"/></svg></button></div>`;
+  const turn = (by) => { npShot = (i + by + list.length) % list.length; renderNow(); };
+  for (const b of d.querySelectorAll("[data-d]")) b.onclick = () => turn(+b.dataset.d);
+  const img = d.querySelector("img"); let from = null;
+  img.onclick = () => openViewer(list, i, (k) => { npShot = k; });
+  img.addEventListener("touchstart", (e) => { from = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  img.addEventListener("touchend", (e) => { const by = from == null ? 0 : e.changedTouches[0].clientX - from; if (Math.abs(by) > 45) { e.preventDefault(); turn(by < 0 ? 1 : -1); } });
+  return d;
 }
 function renderTools() {
   $("npTimer").classList.toggle("on", !!sleepAt || sleepEndOfItem);
@@ -1484,6 +1691,7 @@ let book = null;
 function openBookItem(it, c) {
   if (!it || !it.path) return;
   noteRecent(c);
+  if (TEXT.has(ext(it.path))) { openText(it, c.id + "|" + it.path); return; }
   if (ext(it.path) === "pdf") { window.open(urlOf(it.path), "_blank"); return; }
   openEpub(files.get(it.path), it.title, c.id + "|" + it.path);
 }
@@ -1532,14 +1740,151 @@ async function openEpub(file, title, key) {
     chapters.push({ title: (head && head.textContent.trim()) || "", html: body.innerHTML });
   }
   if (!chapters.length) { toast("This book has no readable pages (it may be copy-protected)."); return; }
+  showBook(title, key, chapters, false);
+}
+// Plain text: old files aren't always UTF-8. Of Markdown, the headings,
+// lists, bold and italics.
+async function openText(it, key) {
+  const f = files.get(it.path); if (!f) return;
+  if (f.size > 6 << 20) { toast("This text is too long to open here."); return; }
+  const b = new Uint8Array(await f.arrayBuffer()); let t;
+  if (b[0] === 0xff && b[1] === 0xfe) t = new TextDecoder("utf-16le").decode(b);
+  else if (b[0] === 0xfe && b[1] === 0xff) t = new TextDecoder("utf-16be").decode(b);
+  else try { t = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { t = new TextDecoder("windows-1252").decode(b); }
+  t = t.replace(/\r\n?/g, "\n").trim();
+  if (!t) { toast("There's nothing in this file."); return; }
+  const md = ext(it.path) !== "txt";
+  const inline = (x) => { x = esc(x); return md ? x.replace(/\*\*(.+?)\*\*|__(.+?)__/g, (m, a, c) => `<b>${a || c}</b>`).replace(/(^|[^\w*])\*([^*\n]+)\*(?!\w)/g, "$1<i>$2</i>").replace(/(^|\W)_([^_\n]+)_(?!\w)/g, "$1<i>$2</i>").replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, "$1") : x; };
+  const html = t.split(/\n\s*\n/).map((p) => {
+    const h = md && p.match(/^(#{1,4})\s+(.*?)\s*#*(?:\n([\s\S]*))?$/);
+    if (h) return `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>` + (h[3] ? `<p>${inline(h[3])}</p>` : "");
+    if (md && /^\s*([-*_]\s*){3,}$/.test(p)) return "<hr>";
+    if (md && p.split("\n").every((l) => /^\s*([-*+]|\d+[.)])\s/.test(l))) return `<${/^\s*\d/.test(p) ? "ol" : "ul"}>` + p.split("\n").map((l) => `<li>${inline(l.replace(/^\s*([-*+]|\d+[.)])\s+/, ""))}</li>`).join("") + `</${/^\s*\d/.test(p) ? "ol" : "ul"}>`;
+    if (md && /^\s*>/.test(p)) return `<blockquote><p>${inline(p.replace(/^\s*>\s?/gm, ""))}</p></blockquote>`;
+    // Chords over the words, a table: lined up with spaces.
+    if (/\S {3,}\S|\t/.test(p)) return `<p class="lined">${inline(p)}</p>`;
+    // Lines wrapped at a fixed width flow together again; short lines (a poem) stay.
+    const ls = p.split("\n"), most = Math.max(...ls.map((l) => l.length));
+    const flow = md || ls.length > 1 && most >= 58 && ls.slice(0, -1).every((l) => l.length > most * .62);
+    return `<p>${inline(flow ? ls.map((l) => (/ {2}$|\\$/.test(l) ? l.replace(/\\$/, "").trim() + "\n" : l.trim() + " ")).join("").trim() : p)}</p>`;
+  }).join("");
+  showBook(it.title, key, [{ title: "", html }], true);
+}
+function showBook(title, key, chapters, text) {
   book = { title, key, chapters };
   $("rTitle").textContent = title;
+  $("rToc").classList.toggle("hidden", text);
+  $("rbody").classList.toggle("text", text);
   $("rbody").innerHTML = chapters.map((ch, i) => `<div class="chap" id="ch${i}">${ch.html}</div>`).join("");
   applyReaderLook();
   $("reader").classList.remove("hidden");
   history.pushState({ reader: 1 }, "");
   const spot = store.get("book." + key, null);
   requestAnimationFrame(() => { if (spot) $("rbody").scrollTop = spot.f * ($("rbody").scrollHeight - $("rbody").clientHeight); });
+}
+// ============================================================ a picture as big as the screen
+// Swipe or the arrows for the next, pinch or double tap to look closer, a tap
+// hides the words. The music plays on.
+let vPics = [], vAt = 0, vTurned = null, vZoom = 1, vWait = 0;
+async function openSet(b) {
+  if (b.file && !b.pages.length) { try { b.pages = await zinePages(b.file); } catch { b.pages = []; } }
+  if (!b.pages.length) { toast("Couldn't open " + b.title + "."); return; }
+  openViewer(b.pages.map((p, i) => ({ ...p, caption: b.title, by: "Page " + (i + 1) })), 0);
+}
+// The page pictures of a zipped zine, each unpacked only when it's looked at.
+async function zinePages(path) {
+  const all = [];
+  await readZip(files.get(path), async (name, open) => { if (IMAGE.has(ext(name)) && !name.split("/").some((s) => s.startsWith(".") || s === "__MACOSX")) all.push({ name, open }); });
+  return all.sort((a, b) => natural(a.name, b.name)).map((p) => ({ open: p.open, name: p.name }));
+}
+async function firstPage(b) { try { if (!b.pages.length) b.pages = await zinePages(b.file); return b.pages.length ? await vUrl(b.pages[0]) : null; } catch { return null; } }
+async function vUrl(p) {
+  if (p.path) return urlOf(p.path);
+  if (!p.url) { const b = await p.open(); p.url = b ? URL.createObjectURL(typed(b, p.name)) : null; }
+  return p.url;
+}
+function openViewer(list, at, turned) {
+  if (!list || !list.length) return;
+  vPics = list; vAt = at; vTurned = turned || null; vZoom = 1;
+  const t = $("vtrack");
+  t.className = "";
+  t.innerHTML = list.map((p, i) => `<div class="vs" data-vi="${i}"><img alt="${esc(p.caption || "Picture " + (i + 1))}" draggable="false"></div>`).join("");
+  $("viewer").classList.remove("hidden", "bare");
+  history.pushState({ viewer: 1 }, "");
+  t.scrollLeft = at * t.clientWidth;
+  showPicture();
+}
+function closeViewer() {
+  $("viewer").classList.add("hidden"); $("vtrack").innerHTML = "";
+  for (const p of vPics) if (p.url && p !== vPics[0]) { URL.revokeObjectURL(p.url); p.url = null; }
+  if (vTurned) { vTurned(vAt); if (q) renderNow(); }
+  vPics = [];
+}
+// Only the pictures next to the one on screen are loaded.
+function showPicture() {
+  const p = vPics[vAt], one = vPics.length < 2;
+  $("vCount").textContent = one ? "" : (vAt + 1) + " of " + vPics.length;
+  $("vCap").textContent = p.caption || ""; $("vBy").textContent = p.by || "";
+  for (const b of ["vPrev", "vNext"]) $(b).classList.toggle("hidden", one);
+  $("vPrev").disabled = vAt === 0; $("vNext").disabled = vAt === vPics.length - 1;
+  $("vtrack").querySelectorAll(".vs").forEach((d, i) => {
+    const img = d.firstChild, near = Math.abs(i - vAt) < 2;
+    if (near && !img.src) vUrl(vPics[i]).then((u) => { if (u && img.isConnected) img.src = u; });
+    if (!near && img.src) img.removeAttribute("src");
+  });
+}
+function turnTo(i) {
+  if (i < 0 || i >= vPics.length) return;
+  zoomTo(1); vAt = i; showPicture();
+  $("vtrack").scrollTo({ left: i * $("vtrack").clientWidth, behavior: "auto" });
+}
+// [x], [y]: the spot that stays under the fingers.
+function zoomTo(z, x, y) {
+  const d = $("vtrack").children[vAt]; if (!d) return;
+  const img = d.firstChild, was = img.getBoundingClientRect(), box = d.getBoundingClientRect();
+  z = Math.min(6, Math.max(1, z));
+  if (z === vZoom || !was.width) return;
+  const fx = x == null ? .5 : (x - was.left) / was.width, fy = y == null ? .5 : (y - was.top) / was.height;
+  if (vZoom === 1) { img.dataset.w = was.width; }
+  if (z === 1) img.style.cssText = "";
+  else { img.style.maxWidth = img.style.maxHeight = "none"; img.style.width = img.dataset.w * z + "px"; img.style.height = "auto"; }
+  vZoom = z;
+  $("vtrack").classList.toggle("held", z > 1);
+  const now = img.getBoundingClientRect();
+  d.scrollLeft += now.left + fx * now.width - (x == null ? box.left + box.width / 2 : x);
+  d.scrollTop += now.top + fy * now.height - (y == null ? box.top + box.height / 2 : y);
+}
+{
+  const t = $("vtrack"); let apart = 0, from = 1, tapped = 0;
+  const gap = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  t.addEventListener("scroll", () => {
+    if (vZoom > 1 || !vPics.length) return;
+    const i = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+    if (i !== vAt && i >= 0 && i < vPics.length) { vAt = i; showPicture(); }
+  }, { passive: true });
+  t.addEventListener("touchstart", (e) => { if (e.touches.length === 2) { apart = gap(e); from = vZoom; } }, { passive: true });
+  t.addEventListener("touchmove", (e) => {
+    if (e.touches.length !== 2 || !apart) return;
+    e.preventDefault();
+    zoomTo(from * gap(e) / apart, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2);
+  }, { passive: false });
+  t.addEventListener("touchend", (e) => { if (e.touches.length < 2) apart = 0; });
+  t.addEventListener("click", (e) => {
+    clearTimeout(vWait);
+    if (Date.now() - tapped < 300) { tapped = 0; zoomTo(vZoom > 1 ? 1 : 2.5, e.clientX, e.clientY); return; }
+    tapped = Date.now();
+    vWait = setTimeout(() => $("viewer").classList.toggle("bare"), 300);
+  });
+  t.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoomTo(vZoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });
+  window.addEventListener("resize", () => { if (vPics.length) { zoomTo(1); t.scrollLeft = vAt * t.clientWidth; } });
+  $("vClose").onclick = () => history.back();
+  $("vPrev").onclick = () => turnTo(vAt - 1);
+  $("vNext").onclick = () => turnTo(vAt + 1);
+  window.addEventListener("keydown", (e) => {
+    if ($("viewer").classList.contains("hidden")) return;
+    if (e.key === "ArrowLeft") turnTo(vAt - 1); else if (e.key === "ArrowRight") turnTo(vAt + 1); else if (e.key === "Escape") history.back(); else return;
+    e.preventDefault();
+  });
 }
 const readerLook = Object.assign({ paper: "theme", size: 19, serif: true }, store.get("readerLook", {}));
 function applyReaderLook() {
@@ -1617,6 +1962,7 @@ $("rep").onclick = () => { settings.repeat = { all: "one", one: "off", off: "all
 $("npLyrics").onclick = () => {
   if (!q || !stepAt(q.pos).item.lyrics) { toast("No lyrics for this one."); return; }
   settings.showLyrics = !settings.showLyrics; saveSettings();
+  if (npView !== "cover") { npView = "cover"; renderNow(); }
   $("queueView").classList.add("hidden"); $("npQueue").classList.remove("on");
   $("lyrics").classList.toggle("hidden", !settings.showLyrics); followLyrics(true); renderTools();
 };
